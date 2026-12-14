@@ -1,3 +1,5 @@
+mod offer;
+
 #[cfg(target_arch = "wasm32")]
 mod component {
     use serde_json::json;
@@ -21,16 +23,29 @@ pub fn decode(input: &str) -> serde_json::Value {
         return json!({"error":"Invalid request."});
     };
     let raw = data["data"].as_str().unwrap_or("").trim();
-    let raw = if raw
+    let wrapped = raw
         .get(..10)
-        .is_some_and(|p| p.eq_ignore_ascii_case("lightning:"))
-    {
-        &raw[10..]
+        .is_some_and(|p| p.eq_ignore_ascii_case("lightning:"));
+    let raw = if wrapped { &raw[10..] } else { raw };
+    if raw.len() > 8192 || !raw.is_ascii() {
+        return json!({"error":"Invalid input."});
+    }
+    let candidate = if wrapped {
+        raw.strip_prefix("//")
+            .unwrap_or(raw)
+            .split(['?', '#'])
+            .next()
+            .unwrap_or("")
+            .trim()
     } else {
         raw
     };
-    if raw.len() > 8192 || !raw.is_ascii() {
-        return json!({"error":"Invalid input."});
+    if candidate
+        .get(..3)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("lno"))
+    {
+        return offer::decode(candidate)
+            .unwrap_or_else(|| json!({"error":"Invalid BOLT12 offer."}));
     }
     if raw.contains('@') || raw.to_ascii_lowercase().starts_with("lnurl") {
         return json!({"error":"Full LNURL and Lightning Address inspection requires additional LNbits host support."});

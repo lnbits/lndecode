@@ -2,9 +2,9 @@
 
 > Rust WASM migration of Bitkarrot’s [Decoder](https://github.com/bitkarrot/decoder/tree/b436079f8f044160ba8a223888d23b0c39e22de5).
 
-**Blocked for publication.** This local build handles BOLT11. The original shows the full remote JSON for arbitrary LNURLs and Lightning Addresses. The current host only exposes selected LNURL-pay fields under a spending permission. Network inspection returns an explicit error until LNbits adds an appropriate read-only interface.
+**Blocked for publication.** This local build handles BOLT11 and BOLT12 offer metadata. The original shows the full remote JSON for arbitrary LNURLs and Lightning Addresses. The current host only exposes selected LNURL-pay fields under a spending permission. Network inspection returns an explicit error until LNbits adds an appropriate read-only interface.
 
-Paste an invoice with or without the Lightning URI prefix and press **Go** to inspect the amount in millisatoshis, expiry, payment hash, payee, description, signature, features and routing hints. Values are rendered as text. No wallet access, storage grants or outbound requests are required. The initial storage migration is empty. Nothing is imported from Python installations.
+Paste an invoice with or without the Lightning URI prefix and press **Go** to inspect the amount in millisatoshis, expiry, payment hash, payee, description, signature, features and routing hints. A BOLT12 offer displays the normalized offer, amount, optional currency and description. Offer amounts use millisatoshis when no currency is present, otherwise the currency’s minor units. Values are rendered as text. No wallet access, storage grants or outbound requests are required. The initial storage migration is empty. Nothing is imported from Python installations.
 
 ![Light desktop layout](docs/desktop.png)
 <img src="docs/mobile.png" alt="Dark mobile layout" width="300">
