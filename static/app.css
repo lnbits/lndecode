@@ -1,0 +1,4 @@
+body { background: transparent !important; }
+.result { overflow-wrap: anywhere; }
+#app { padding: 24px; }
+@media (max-width: 599px) { #app { padding-inline: 16px; } }

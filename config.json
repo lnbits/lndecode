@@ -1,0 +1,25 @@
+{
+  "id": "lndecode",
+  "name": "Decoder",
+  "short_description": "Decode Lightning invoices and inspect routing information.",
+  "tile": "/ext-assets/lndecode/assets/icon.png",
+  "contributors": [{"name": "bitkarrot", "uri": "https://github.com/bitkarrot", "role": "Original author"}],
+  "version": "0.1.0",
+  "min_lnbits_version": "1.7.1",
+  "extension_type": "wasm",
+  "wasm": {
+    "module": "wasm/lndecode.wasm",
+    "wit": "wasm/lnbits-extension.wit",
+    "world": "lndecode",
+    "exports": [
+      {"name":"version","visibility":"public"},
+      {"name":"decode","visibility":"authenticated"}
+    ]
+  },
+  "ui_routes": [{"path":"/lndecode","auth":"user","entrypoint":"ui/index.html"}],
+  "api_routes": [
+    {"method":"GET","path":"/version","export":"version","auth":"public"},
+    {"method":"POST","path":"/decode","export":"decode","auth":"user"}
+  ],
+  "permissions": []
+}

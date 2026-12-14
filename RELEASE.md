@@ -1,0 +1,1 @@
+Unreleased development build of [Decoder](https://github.com/bitkarrot/decoder) for [LNbits dev d6c8ec17](https://github.com/lnbits/lnbits/commit/d6c8ec177a5409874459ceaccc9b675a5bf65cfd). BOLT11 decoding works locally. Full remote LNURL inspection is blocked.

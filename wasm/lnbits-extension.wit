@@ -1,0 +1,6 @@
+package lnbits:extension;
+
+world lndecode {
+    export version: func(request: string) -> string;
+    export decode: func(request: string) -> string;
+}
