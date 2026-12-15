@@ -1,3 +1,4 @@
+mod lnurl;
 mod offer;
 
 #[cfg(target_arch = "wasm32")]
@@ -10,13 +11,23 @@ mod component {
             json!({"version":env!("CARGO_PKG_VERSION")}).to_string()
         }
         fn decode(input: String) -> String {
-            super::decode(&input).to_string()
+            use lnbits::extension::host;
+            super::decode_with(&input, |url| {
+                let result = host::http_request(&host::HttpRequestOptions {
+                    method: "GET".into(),
+                    url,
+                    headers: vec![("Accept".into(), "application/json".into())],
+                    body: None,
+                });
+                (result.status_code, result.body)
+            })
+            .to_string()
         }
     }
     export!(Decoder);
 }
 
-pub fn decode(input: &str) -> serde_json::Value {
+pub fn decode_with(input: &str, get: impl FnOnce(String) -> (u16, String)) -> serde_json::Value {
     use lightning_invoice::Bolt11Invoice;
     use serde_json::{Value, json};
     let Ok(data) = serde_json::from_str::<Value>(input) else {
@@ -30,13 +41,20 @@ pub fn decode(input: &str) -> serde_json::Value {
     if raw.len() > 8192 || !raw.is_ascii() {
         return json!({"error":"Invalid input."});
     }
+    let raw = if wrapped {
+        raw.strip_prefix("//").unwrap_or(raw)
+    } else {
+        raw
+    };
+    if raw.contains('@')
+        || raw
+            .get(..5)
+            .is_some_and(|s| s.eq_ignore_ascii_case("lnurl"))
+    {
+        return lnurl::inspect(raw, get);
+    }
     let candidate = if wrapped {
-        raw.strip_prefix("//")
-            .unwrap_or(raw)
-            .split(['?', '#'])
-            .next()
-            .unwrap_or("")
-            .trim()
+        raw.split(['?', '#']).next().unwrap_or("").trim()
     } else {
         raw
     };
@@ -47,13 +65,15 @@ pub fn decode(input: &str) -> serde_json::Value {
         return offer::decode(candidate)
             .unwrap_or_else(|| json!({"error":"Invalid BOLT12 offer."}));
     }
-    if raw.contains('@') || raw.to_ascii_lowercase().starts_with("lnurl") {
-        return json!({"error":"Full LNURL and Lightning Address inspection requires additional LNbits host support."});
-    }
-    match raw.parse::<Bolt11Invoice>() {
+    match candidate.parse::<Bolt11Invoice>() {
         Ok(invoice) => fields(invoice),
         Err(_) => json!({"error":"Failed to decode Lightning invoice."}),
     }
+}
+
+#[cfg(test)]
+fn decode(input: &str) -> serde_json::Value {
+    decode_with(input, |_| panic!("Unexpected external lookup"))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -193,13 +213,6 @@ mod tests {
             "LIGHTNING:".into(),
         ] {
             assert!(decode(&json!({"data":input}).to_string())["error"].is_string());
-        }
-    }
-    #[test]
-    fn network_lookup_fails_closed() {
-        for input in ["name@example.org", "lightning:LNURL1DP68GURN8GHJ7"] {
-            let reply = decode(&json!({"data":input}).to_string());
-            assert!(reply["error"].as_str().unwrap().contains("host support"));
         }
     }
     #[test]

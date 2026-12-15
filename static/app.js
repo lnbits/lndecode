@@ -67,9 +67,12 @@ return function render(_ctx, _cache) {
                     key: 0,
                     class: "result"
                   }, [
-                    _createElementVNode("strong", null, "Invoice:"),
+                    _createElementVNode("strong", null, _toDisplayString(_ctx.label) + ":", 1 /* TEXT */),
                     _createTextVNode(" " + _toDisplayString(_ctx.submitted) + " ", 1 /* TEXT */),
-                    _createVNode(_component_field_list, { value: _ctx.result }, null, 8 /* PROPS */, ["value"])
+                    _createVNode(_component_field_list, {
+                      value: _ctx.result,
+                      remote: _ctx.label !== 'Invoice'
+                    }, null, 8 /* PROPS */, ["value", "remote"])
                   ]))
                 : _createCommentVNode("v-if", true)
             ]),
@@ -131,7 +134,7 @@ return function render(_ctx, _cache) {
 })()
 const {request, call, followTheme} = window.lndecodeBridge
 const {h} = Vue
-// Only render text nodes for invoice data, including untrusted descriptions.
+// Render provider keys, callback URLs and descriptions as text, never HTML.
 const order = [
   'currency',
   'amount_msat',
@@ -174,9 +177,10 @@ const featureOrder = [
   'option_payment_metadata',
   'option_zeroconf'
 ]
-function fieldList({value, parent}) {
-  const keys =
-    parent === 'features'
+function fieldList({value, parent, remote}) {
+  const keys = remote
+    ? []
+    : parent === 'features'
       ? featureOrder
       : value.type === 'bolt12_offer'
         ? ['type', 'offer', 'amount', 'currency', 'description']
@@ -190,7 +194,7 @@ function fieldList({value, parent}) {
           h('strong', name),
           ' : ',
           v && typeof v === 'object'
-            ? fieldList({value: v, parent: name})
+            ? fieldList({value: v, parent: name, remote})
             : String(v)
         ])
       )
@@ -204,6 +208,7 @@ const app = Vue.createApp({
     input: '',
     submitted: '',
     version: '',
+    label: 'Invoice',
     result: null,
     busy: false
   }),
@@ -225,8 +230,20 @@ const app = Vue.createApp({
       this.submitted = this.input || ''
       try {
         const response = await call('/decode', 'POST', {data: this.submitted})
-        if (response.error) throw new Error(response.error)
-        this.result = response
+        if (response.error) {
+          if (this.submitted.includes('@')) {
+            this.label = 'Lightning Address'
+            this.result = {error: 'Lightning address not valid'}
+          }
+          throw new Error(response.error)
+        }
+        this.label =
+          response.type === 'address'
+            ? 'Lightning Address'
+            : response.type === 'lnurl'
+              ? 'LNURL'
+              : 'Invoice'
+        this.result = Object.freeze(response.response ?? response)
       } catch (error) {
         await request({
           action: 'ui.notify',

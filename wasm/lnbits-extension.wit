@@ -1,6 +1,24 @@
 package lnbits:extension;
 
+interface host {
+    record http-request-options {
+        method: string,
+        url: string,
+        headers: list<tuple<string, string>>,
+        body: option<string>
+    }
+
+    record http-response-data {
+        status-code: u16,
+        headers: list<tuple<string, string>>,
+        body: string
+    }
+
+    http-request: func(request: http-request-options) -> http-response-data;
+}
+
 world lndecode {
+    import host;
     export version: func(request: string) -> string;
     export decode: func(request: string) -> string;
 }

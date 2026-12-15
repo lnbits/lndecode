@@ -31,8 +31,8 @@
       <q-card>
         <q-card-section>
           <div class="result" v-if="result">
-            <strong>Invoice:</strong> {{ submitted }}
-            <field-list :value="result" />
+            <strong>{{ label }}:</strong> {{ submitted }}
+            <field-list :value="result" :remote="label !== 'Invoice'" />
           </div>
         </q-card-section>
       </q-card>

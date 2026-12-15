@@ -1,0 +1,26 @@
+{
+  "https://wallet.example.org/.well-known/lnurlp/Alice": {
+    "tag": "payRequest",
+    "callback": "https://wallet.example.org/callback",
+    "minSendable": 1000,
+    "maxSendable": 100000000,
+    "metadata": "[[\"text/plain\",\"Coffee\"],[\"text/identifier\",\"Alice@wallet.example.org\"]]",
+    "commentAllowed": 144,
+    "payerData": {"name": {"mandatory": false}}
+  },
+  "https://provider.example.org/withdraw?ref=Test": {
+    "tag": "withdrawRequest",
+    "callback": "https://provider.example.org/claim",
+    "k1": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "defaultDescription": "Test refund",
+    "minWithdrawable": 1000,
+    "maxWithdrawable": 200000,
+    "extra": ["test", {"notes": "A custom field"}]
+  },
+  "https://wallet.example.org/.well-known/lnurlp/unsafe": {
+    "ok": true,
+    "data": {"<b>key</b>": "<img src=x onerror=alert(1)>"},
+    "error": "<script>alert(1)</script>",
+    "callback": "https://wallet.example.org/must-not-call"
+  }
+}

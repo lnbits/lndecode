@@ -1,6 +1,6 @@
 const {request, call, followTheme} = window.lndecodeBridge
 const {h} = Vue
-// Only render text nodes for invoice data, including untrusted descriptions.
+// Render provider keys, callback URLs and descriptions as text, never HTML.
 const order = [
   'currency',
   'amount_msat',
@@ -43,9 +43,10 @@ const featureOrder = [
   'option_payment_metadata',
   'option_zeroconf'
 ]
-function fieldList({value, parent}) {
-  const keys =
-    parent === 'features'
+function fieldList({value, parent, remote}) {
+  const keys = remote
+    ? []
+    : parent === 'features'
       ? featureOrder
       : value.type === 'bolt12_offer'
         ? ['type', 'offer', 'amount', 'currency', 'description']
@@ -59,7 +60,7 @@ function fieldList({value, parent}) {
           h('strong', name),
           ' : ',
           v && typeof v === 'object'
-            ? fieldList({value: v, parent: name})
+            ? fieldList({value: v, parent: name, remote})
             : String(v)
         ])
       )
@@ -73,6 +74,7 @@ const app = Vue.createApp({
     input: '',
     submitted: '',
     version: '',
+    label: 'Invoice',
     result: null,
     busy: false
   }),
@@ -94,8 +96,20 @@ const app = Vue.createApp({
       this.submitted = this.input || ''
       try {
         const response = await call('/decode', 'POST', {data: this.submitted})
-        if (response.error) throw new Error(response.error)
-        this.result = response
+        if (response.error) {
+          if (this.submitted.includes('@')) {
+            this.label = 'Lightning Address'
+            this.result = {error: 'Lightning address not valid'}
+          }
+          throw new Error(response.error)
+        }
+        this.label =
+          response.type === 'address'
+            ? 'Lightning Address'
+            : response.type === 'lnurl'
+              ? 'LNURL'
+              : 'Invoice'
+        this.result = Object.freeze(response.response ?? response)
       } catch (error) {
         await request({
           action: 'ui.notify',

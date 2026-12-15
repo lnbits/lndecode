@@ -1,7 +1,8 @@
 {
   "id": "lndecode",
   "name": "Decoder",
-  "short_description": "Decode Lightning invoices and inspect routing information.",
+  "short_description": "Decode Lightning invoices and offers, and inspect LNURLs and Lightning Addresses.",
+  "warning": "LNURL and Lightning Address inspection sends a metadata request from your server. To inspect arbitrary providers, approve public HTTPS access. Requires LNbits dev 2b9cbbbd4a6a179c1669b3efc7d209251c32fa5d.",
   "tile": "/ext-assets/lndecode/assets/icon.png",
   "contributors": [{"name": "bitkarrot", "uri": "https://github.com/bitkarrot", "role": "Original author"}],
   "version": "0.1.0",
@@ -21,5 +22,5 @@
     {"method":"GET","path":"/version","export":"version","auth":"public"},
     {"method":"POST","path":"/decode","export":"decode","auth":"user"}
   ],
-  "permissions": []
+  "permissions": [{"id":"http.request","allow_any_https":true}]
 }

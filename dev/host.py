@@ -8,6 +8,7 @@ import secrets
 import socket
 import sys
 import tempfile
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import httpx
@@ -89,10 +90,12 @@ async def run_tests(base):
         assert len(matches) == 1, releases
         release = matches[0]
         assert release["hash"] == hashlib.sha256(ZIP.read_bytes()).hexdigest()
-        assert {p["id"] for p in release["permissions"]} == {p["id"] for p in CONFIG["permissions"]}
+        assert CONFIG["permissions"] == [{"id": "http.request", "allow_any_https": True}]
+        assert [p["id"] for p in release["permissions"]] == ["http.request"]
+        assert release["permissions"][0]["allow_any_https"] is True
         response = await api.post(manager, json={
             "ext_id": EXT, "archive": release["archive"], "source_repo": SOURCE,
-            "version": VERSION, "permissions": release["permissions"],
+            "version": VERSION, "permissions": [{"id": "http.request"}],
         })
         if response.is_error:
             raise RuntimeError(f"Install failed ({response.status_code}) {response.text[:400]}")
@@ -105,13 +108,64 @@ async def run_tests(base):
             (await api.post(manager, json=dict(ext_id="decoder", source_repo=ORIGINAL_MANIFEST,
                 version=original["version"], archive=original["archive"]))).raise_for_status()
             (await api.put(manager + "/decoder/enable")).raise_for_status()
-        process = await asyncio.create_subprocess_exec(
-            "node", "dev/test.mjs", cwd=ROOT, env=dict(
-                os.environ, LNBITS_CORE_PATH=str(CORE), BASE_URL=base, ADMIN_TOKEN=token
+        # Substitute only DNS and the transport after the host has checked
+        # permissions, origin and resolved addresses. No provider goes online.
+        from lnbits.utils.safe_http import SafeHttpClient
+        providers = json.loads((ROOT / "dev/providers.json").read_text())
+        loop = asyncio.get_running_loop()
+        lookup = loop.getaddrinfo
+        calls = []
+
+        async def dns(name, port, *args, **kwargs):
+            if name in ("provider.example.org", "wallet.example.org", "private.example.org"):
+                ip = "127.0.0.1" if name == "private.example.org" else "93.184.216.34"
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+            return await lookup(name, port, *args, **kwargs)
+
+        async def send(client, request, addresses):
+            url = str(request.url)
+            calls.append(url)
+            assert request.method == "GET" and not request.content
+            assert addresses == ["93.184.216.34"]
+            assert request.headers["accept"] == "application/json"
+            assert not {"authorization", "cookie", "x-api-key"}.intersection(request.headers)
+            if url.endswith("/redirect"):
+                return httpx.Response(302, headers={"Location": "https://wallet.example.org/callback"})
+            if url.endswith("/broken"):
+                return httpx.Response(200, text="invalid provider response")
+            return httpx.Response(200, json=providers[url])
+
+        with patch.object(loop, "getaddrinfo", dns), patch.object(SafeHttpClient, "_send", send):
+            path = f"/api/v1/ext/{EXT}/decode"
+            async def inspect(address):
+                return await api.post(path, json={"data": address})
+
+            async def grant(permission):
+                response = await api.put(endpoint + "/permissions", json={"permissions": [permission]})
+                return response.raise_for_status().json()["extension_permissions"][0]
+
+            address = "Alice@wallet.example.org"
+            assert (await inspect(address)).status_code == 403
+            assert calls == []
+            await grant({"id": "http.request", "policies": [{"host": "https://wallet.example.org"}]})
+            assert (await inspect(address)).raise_for_status().json()["type"] == "address"
+            assert (await inspect("Alice@provider.example.org")).status_code == 403
+            permission = await grant(CONFIG["permissions"][0])
+            assert permission["allow_any_https"]
+            assert (await inspect("Alice@private.example.org")).status_code == 403
+            assert len(calls) == 1
+            print("Verified restricted grant, explicit HTTPS approval and private DNS rejection", flush=True)
+            process = await asyncio.create_subprocess_exec(
+                "node", "dev/test.mjs", cwd=ROOT, env=dict(
+                    os.environ, LNBITS_CORE_PATH=str(CORE), BASE_URL=base, ADMIN_TOKEN=token
+                )
             )
-        )
-        if await process.wait():
-            raise RuntimeError("Integration or Playwright test failed")
+            if await process.wait():
+                raise RuntimeError("Integration or Playwright test failed")
+            await grant({"id": "http.request"})
+            assert (await inspect(address)).status_code == 403
+            assert all(url in providers or url.endswith(("/broken", "/redirect")) for url in calls)
+            print("Verified revocation and no callback requests", flush=True)
 
 
 async def test_server(data):
@@ -145,6 +199,7 @@ async def test_server(data):
                     if serving.done():
                         raise RuntimeError("Core failed to start")
                     await asyncio.sleep(.05)
+            settings.lnbits_allow_new_accounts = True
             await run_tests(base)
         finally:
             server.should_exit = True
