@@ -15,9 +15,9 @@ Decoder renders the fields as text. It never follows returned callbacks, signs r
 
 ## Compatibility and installation
 
-Verified with [LNbits dev 2b9cbbbd4a6a179c1669b3efc7d209251c32fa5d](https://github.com/lnbits/lnbits/commit/2b9cbbbd4a6a179c1669b3efc7d209251c32fa5d). The development build identifies itself as 1.7.1, the manifest minimum. **Released LNbits v1.7.1 is incompatible.** It lacks the HTTP grant for arbitrary public HTTPS destinations. No stable minimum has been verified.
+**Requires LNbits 1.8.0-rc1 or later.** Verified against [LNbits core b8e160f74de0118bc2e0e25f7b905000c059d0a8](https://github.com/lnbits/lnbits/commit/b8e160f74de0118bc2e0e25f7b905000c059d0a8). This extension uses core support for inspecting LNURLs and Lightning addresses on administrator-approved public HTTPS origins.
 
-1. Use the specified LNbits development commit. Configure a trusted WASM registry entry referencing the [v0.1.0 runtime ZIP](https://github.com/lnbits/lndecode/releases/download/v0.1.0/lndecode-0.1.0.zip), the digest in [SHA256SUMS](https://github.com/lnbits/lndecode/releases/download/v0.1.0/SHA256SUMS) and [tagged config](https://raw.githubusercontent.com/lnbits/lndecode/v0.1.0/config.json). Development registry listing awaits a compatible core release.
+1. Use the specified LNbits development commit. Configure a trusted WASM registry entry referencing the [v0.1.1 runtime ZIP](https://github.com/lnbits/lndecode/releases/download/v0.1.1/lndecode-0.1.1.zip), the digest in [SHA256SUMS](https://github.com/lnbits/lndecode/releases/download/v0.1.1/SHA256SUMS) and [tagged config](https://raw.githubusercontent.com/lnbits/lndecode/v0.1.1/config.json). Development registry listing awaits a compatible core release.
 2. Install Decoder under Extensions. Review **Connect to external websites**. Add individual HTTPS origins or explicitly enable **Allow any public HTTPS destination** for arbitrary LNURL and Lightning Address inspection.
 3. Activate the extension and enable it for your account. Open Decoder from the side menu. No wallet configuration is needed.
 

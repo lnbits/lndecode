@@ -23,7 +23,7 @@ const headers = {
 }
 const body = JSON.stringify({data: invoice})
 assert.deepEqual(await (await fetch(path + '/version')).json(), {
-  version: '0.1.0'
+  version: JSON.parse(readFileSync('config.json', 'utf8')).version
 })
 const unauthorized = await fetch(path + '/decode', {method: 'POST', body})
 assert([401, 403].includes(unauthorized.status))
